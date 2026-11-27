@@ -122,15 +122,9 @@ Tasks are **immutable** (`frozen=True` dataclass). All fields are set at constru
 
 ### Passing Data Between Tasks
 
-Tasks exchange **files** through `inputs` and **scalar values** through the
-environment. Both are resolved by the engine at execution time, so the rules
-live with the engine rather than here:
-
-- [Tasks: Inputs](https://docs.validance.io/concepts/tasks/#inputs) for the
-  `@task:key`, `${parameter}` and storage-URI source forms
-- [Tasks: Passing values between tasks](https://docs.validance.io/concepts/tasks/#passing-values-between-tasks)
-  for `output_vars`, the `_validance_vars.json` file a task writes, and the
-  `CTX_*` environment variables later tasks read
+A task declares the files it consumes through `inputs`, and the scalar values
+it produces through `output_vars`. The engine resolves both at execution time;
+see [Tasks](https://docs.validance.io/concepts/tasks/).
 
 The SDK's part is the declaration:
 
@@ -177,9 +171,7 @@ wf.add_task(extract).add_task(transform).add_task(load)
 ### Dependencies and Parallelism
 
 `depends_on` declares what a task waits for, and `parallel` opts a task in to
-running beside its peers. How the engine groups tasks into dependency levels
-and what it does with the flag is described in
-[Workflows: Execution order and concurrency](https://docs.validance.io/concepts/workflows/#execution-order-and-concurrency).
+running beside its peers. See [Workflows](https://docs.validance.io/concepts/workflows/).
 
 ```python
 wf.add_task(Task(name="check_schema",  ..., depends_on=["extract"], parallel=True))
