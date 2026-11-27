@@ -8,6 +8,10 @@ The SDK defines two primitives: **Task** (a unit of work) and **Workflow** (a DA
 from validance import Task, Workflow
 ```
 
+This page documents the SDK: the fields you declare and what the package
+guarantees about them. How the engine executes a definition is documented at
+**[docs.validance.io](https://docs.validance.io)**.
+
 ---
 
 ## Installation
@@ -118,109 +122,29 @@ Tasks are **immutable** (`frozen=True` dataclass). All fields are set at constru
 
 ### Passing Data Between Tasks
 
-Tasks exchange data in two ways: **files** (via `inputs`) and **values** (via environment variables).
+Tasks exchange **files** through `inputs` and **scalar values** through the
+environment. Both are resolved by the engine at execution time, so the rules
+live with the engine rather than here:
 
-#### File inputs
+- [Tasks: Inputs](https://docs.validance.io/concepts/tasks/#inputs) for the
+  `@task:key`, `${parameter}` and storage-URI source forms
+- [Tasks: Passing values between tasks](https://docs.validance.io/concepts/tasks/#passing-values-between-tasks)
+  for `output_vars`, the `_validance_vars.json` file a task writes, and the
+  `CTX_*` environment variables later tasks read
 
-The `inputs` dict maps a filename inside the container to a source. The engine resolves the source, downloads the file, and places it at the specified path in the working directory.
-
-| Input syntax | Meaning | Example |
-|--------------|---------|---------|
-| `@task_name:file_ref` | Output file from a previous task (`file_ref` is an `output_files` key) | `@prepare:cleaned_data` |
-| `${parameter_name}` | Runtime parameter (must resolve to a URI at trigger time) | `${source}` |
-| `azure://container/path` | Direct storage URI | `azure://data/raw.csv` |
-
-The `@` syntax references the **key** in the producer's `output_files`, not the filename:
-
-```python
-prepare = Task(
-    name="prepare",
-    command="python clean.py raw.csv cleaned.csv",
-    inputs={"raw.csv": "${source}"},                   # parameter provided at trigger time
-    output_files={"cleaned_data": "cleaned.csv"},
-    #              ^^^^^^^^^^^^   ← this is the file_ref
-)
-
-analyze = Task(
-    name="analyze",
-    command="python analyze.py data.csv report.json",
-    inputs={"data.csv": "@prepare:cleaned_data"},      # references output_files key above
-    output_files={"report": "report.json"},
-    depends_on=["prepare"],
-)
-```
-
-Trigger with a file parameter:
-
-```bash
-curl -X POST \
-     -u "$VALIDANCE_API_USER:$VALIDANCE_API_PASSWORD" \
-     -H "Content-Type: application/json" \
-     -d '{"parameters": {"source": "azure://data/samples/experiment_42.csv"}}' \
-     "$VALIDANCE_API_URL/api/workflows/data.pipeline/trigger"
-```
-
-The `${source}` parameter resolves to the URI, and the engine downloads the file into the container as `raw.csv`.
-
-#### Value inputs (environment variables)
-
-All trigger parameters and task output variables are injected into every downstream container as `CTX_*` environment variables. The naming convention is `CTX_{TASK_NAME}_{VARIABLE_NAME}` for task outputs and `CTX_{PARAMETER_NAME}` for trigger parameters:
-
-```python
-# Trigger with: {"parameters": {"model_version": "2.1", "threshold": "0.8"}}
-# → Inside every container:
-#   CTX_MODEL_VERSION=2.1
-#   CTX_THRESHOLD=0.8
-
-# Task "count" produces output_vars: {"row_count": "int"}
-# → Every subsequent container sees:
-#   CTX_COUNT_ROW_COUNT=1024
-```
-
-**Important:** The context is broadcast — every task sees **all** accumulated values from trigger parameters and all previously completed tasks, not just its declared dependencies. Tasks do not need to declare which values they consume; they read `CTX_*` environment variables directly.
-
-```python
-import os
-
-# Read a trigger parameter
-model = os.environ["CTX_MODEL_VERSION"]
-
-# Read an upstream task's output variable
-row_count = int(os.environ["CTX_COUNT_ROW_COUNT"])
-```
-
-Use `environment` for static values; use `CTX_*` env vars for dynamic values from the workflow context.
-
-### Output Variables
-
-Tasks can produce typed scalar values by writing `_validance_vars.json`:
+The SDK's part is the declaration:
 
 ```python
 Task(
     name="count_rows",
     command="python count.py",
-    output_vars={
-        "total_rows": "int",
-        "accuracy": "float",
-        "passed": "bool",
-        "model_name": "str",
-        "metadata": "json",
-    },
+    inputs={"data.csv": "@prepare:cleaned_data"},
+    output_files={"report": "report.json"},
+    output_vars={"total_rows": "int", "accuracy": "float", "passed": "bool"},
 )
 ```
 
-Inside your task script:
-
-```python
-import json
-
-with open("_validance_vars.json", "w") as f:
-    json.dump({"total_rows": 1024, "accuracy": 0.95, "passed": True}, f)
-```
-
-The engine validates and type-coerces values against the declared types.
-
-**Allowed types:** `"str"`, `"int"`, `"float"`, `"bool"`, `"json"`
+Allowed `output_vars` types: `"str"`, `"int"`, `"float"`, `"bool"`, `"json"`.
 
 ### Serialization
 
@@ -252,18 +176,16 @@ wf.add_task(extract).add_task(transform).add_task(load)
 
 ### Dependencies and Parallelism
 
-The engine groups tasks into dependency levels via topological sort. Tasks at the same level **can** run concurrently, but only if they opt in with `parallel=True`. Without the flag, same-level tasks run sequentially (safe default — not all tasks are safe to run concurrently due to shared resources or memory limits).
+`depends_on` declares what a task waits for, and `parallel` opts a task in to
+running beside its peers. How the engine groups tasks into dependency levels
+and what it does with the flag is described in
+[Workflows: Execution order and concurrency](https://docs.validance.io/concepts/workflows/#execution-order-and-concurrency).
 
 ```python
-# Both at the same dependency level AND opted in — engine runs them concurrently
-wf.add_task(Task(name="validate_schema", ..., depends_on=["extract"], parallel=True))
-wf.add_task(Task(name="validate_quality", ..., depends_on=["extract"], parallel=True))
-
-# This waits for both to complete before starting
-wf.add_task(Task(name="load", ..., depends_on=["validate_schema", "validate_quality"]))
+wf.add_task(Task(name="check_schema",  ..., depends_on=["extract"], parallel=True))
+wf.add_task(Task(name="check_quality", ..., depends_on=["extract"], parallel=True))
+wf.add_task(Task(name="load", ..., depends_on=["check_schema", "check_quality"]))
 ```
-
-If `parallel=False` (default), tasks at the same dependency level run one at a time, even though the DAG would allow concurrency.
 
 ### Validation
 
@@ -355,6 +277,16 @@ declarations           state, audit           file I/O, uploads
 **What the SDK does NOT do:** No HTTP calls, no database access, no Docker interaction, no file I/O, no side effects. The engine handles all of that.
 
 Any system that can make HTTP calls can orchestrate Validance workflows — Python, Go, bash, CI pipelines. The SDK is a convenience for Python users, not a requirement.
+
+---
+
+## Further reading
+
+- [docs.validance.io](https://docs.validance.io) for engine behaviour: how
+  definitions execute, what is recorded, and how to read it back
+- [api.validance.io/docs](https://api.validance.io/docs) for the REST contract
+- [CHANGELOG.md](CHANGELOG.md) for what each version changed about this
+  contract, and [RELEASING.md](RELEASING.md) for what counts as a change
 
 ---
 
