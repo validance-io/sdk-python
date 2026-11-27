@@ -13,11 +13,20 @@ on:
 jobs:
   test:
     name: Contract tests (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.9', '3.12', '3.13']
+        include:
+          # pyproject declares requires-python >=3.9, so the floor stays
+          # tested. ubuntu-latest is Ubuntu 26.04, which ships no 3.9, hence
+          # the older runner for that entry only.
+          - python-version: '3.9'
+            runner: ubuntu-22.04
+          - python-version: '3.12'
+            runner: ubuntu-latest
+          - python-version: '3.13'
+            runner: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
