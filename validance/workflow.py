@@ -169,12 +169,43 @@ class Workflow:
         """Serialize to a JSON-safe dict.
 
         Delegates to ``Task.to_dict()`` for each task.
+
+        Tasks are emitted in canonical order: dependency order, with names
+        breaking ties inside a level. ``depends_on`` carries the structure, so
+        declaration order is not part of the definition's identity, and two
+        callers that declare the same DAG in different orders must produce the
+        same ``definition_hash``. The order is also the readable one, since a
+        task always follows everything it depends on.
         """
         d: dict = {
             "name": self.name,
-            "tasks": [t.to_dict() for t in self._tasks.values()],
+            "tasks": [t.to_dict() for t in self._canonical_task_order()],
         }
         return d
+
+    def _canonical_task_order(self) -> List["Task"]:
+        """Tasks in dependency order, ties broken by name.
+
+        Falls back to name order if the graph has a cycle, so serialization
+        stays total; a cyclic workflow fails ``validate()`` and can never be
+        registered, so its canonical form carries no meaning.
+        """
+        tasks = self._tasks
+        pending = {
+            name: {d for d in t.depends_on if d in tasks}
+            for name, t in tasks.items()
+        }
+        ordered: List[str] = []
+        while pending:
+            ready = sorted(n for n, deps in pending.items() if not deps)
+            if not ready:  # cycle
+                return [tasks[n] for n in sorted(tasks)]
+            ordered.extend(ready)
+            for n in ready:
+                del pending[n]
+            for deps in pending.values():
+                deps.difference_update(ready)
+        return [tasks[n] for n in ordered]
 
     def to_json(self, indent=None) -> str:
         """Canonical JSON string (deterministic, sorted keys)."""

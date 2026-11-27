@@ -1,0 +1,123 @@
+{
+  "contract_version": "0.2.0",
+  "exports": [
+    "Task",
+    "Workflow",
+    "__contract_version__",
+    "deep_freeze"
+  ],
+  "task": {
+    "fields": [
+      {
+        "default": "<required>",
+        "name": "name",
+        "type": "str"
+      },
+      {
+        "default": "",
+        "name": "command",
+        "type": "str"
+      },
+      {
+        "default": null,
+        "name": "docker_image",
+        "type": "Optional[str]"
+      },
+      {
+        "default": {},
+        "name": "inputs",
+        "type": "Dict[str, str]"
+      },
+      {
+        "default": {},
+        "name": "outputs",
+        "type": "Dict[str, str]"
+      },
+      {
+        "default": {},
+        "name": "output_files",
+        "type": "Dict[str, str]"
+      },
+      {
+        "default": {},
+        "name": "output_vars",
+        "type": "Dict[str, str]"
+      },
+      {
+        "default": [],
+        "name": "depends_on",
+        "type": "List[str]"
+      },
+      {
+        "default": {},
+        "name": "environment",
+        "type": "Dict[str, str]"
+      },
+      {
+        "default": {},
+        "name": "volumes",
+        "type": "Dict[str, Dict]"
+      },
+      {
+        "default": false,
+        "name": "parallel",
+        "type": "bool"
+      },
+      {
+        "default": 3600,
+        "name": "timeout",
+        "type": "int"
+      },
+      {
+        "default": null,
+        "name": "token_budget",
+        "type": "Optional[int]"
+      },
+      {
+        "default": null,
+        "name": "cost_budget",
+        "type": "Optional[float]"
+      },
+      {
+        "default": "auto-approve",
+        "name": "gate",
+        "type": "str"
+      },
+      {
+        "default": 300,
+        "name": "gate_timeout",
+        "type": "int"
+      },
+      {
+        "default": false,
+        "name": "persistent",
+        "type": "bool"
+      },
+      {
+        "default": false,
+        "name": "trigger_inputs",
+        "type": "bool"
+      },
+      {
+        "default": [],
+        "name": "secret_refs",
+        "type": "List[str]"
+      }
+    ],
+    "frozen": true,
+    "methods": {
+      "to_dict": "(self) -> dict",
+      "validate_output_vars": "(self, raw: dict) -> dict"
+    }
+  },
+  "workflow": {
+    "members": {
+      "add_task": "(self, task: validance.task.Task) -> 'Workflow'",
+      "definition_hash": "property",
+      "tasks": "property",
+      "to_dict": "(self) -> dict",
+      "to_json": "(self, indent=None) -> str",
+      "validate": "(self, existing_tasks: Optional[Dict[str, ForwardRef('Task')]] = None) -> List[str]"
+    }
+  }
+}

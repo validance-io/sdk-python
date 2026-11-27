@@ -24,6 +24,10 @@ classifiers = [
     "Topic :: Software Development :: Libraries",
 ]
 
+[project.optional-dependencies]
+# Test-only. The package itself has no runtime dependencies.
+dev = ["pytest>=7.0"]
+
 [project.urls]
 Homepage = "https://validance.io"
 Repository = "https://github.com/validance-io/sdk-python"
@@ -36,3 +40,6 @@ include = ["validance*"]
 
 [tool.setuptools.package-data]
 "validance" = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

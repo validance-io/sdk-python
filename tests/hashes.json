@@ -1,0 +1,18 @@
+{
+  "every_field": {
+    "hash": "e21e8ccda2de7eda06a930c7141a14d7dedf5e40438029d5610e4c413612e3ee",
+    "json": "{\"name\":\"every.field\",\"tasks\":[{\"command\":\"python run.py\",\"cost_budget\":1.5,\"docker_image\":\"python:3.11-slim\",\"environment\":{\"MODE\":\"strict\"},\"gate\":\"human-confirm\",\"gate_timeout\":600,\"inputs\":{\"in.csv\":\"${source}\"},\"name\":\"full\",\"output_files\":{\"result\":\"out.json\"},\"output_vars\":{\"score\":\"float\"},\"outputs\":{\"legacy\":\"legacy.json\"},\"parallel\":true,\"persistent\":true,\"secret_refs\":[\"api_key\"],\"timeout\":7200,\"token_budget\":10000,\"trigger_inputs\":true,\"volumes\":{\"/host/data\":{\"bind\":\"/data\",\"mode\":\"ro\"}}}]}"
+  },
+  "fan_out": {
+    "hash": "ef16617020ee9a27ce8a8f22302198a0dcee61a6a219af8f9bbbccd8b36bc3e0",
+    "json": "{\"name\":\"fan.out\",\"tasks\":[{\"command\":\"python prepare.py\",\"name\":\"prepare\",\"output_files\":{\"data\":\"data.csv\"}},{\"command\":\"python quality.py\",\"depends_on\":[\"prepare\"],\"inputs\":{\"data.csv\":\"@prepare:data\"},\"name\":\"check_quality\",\"parallel\":true},{\"command\":\"python schema.py\",\"depends_on\":[\"prepare\"],\"inputs\":{\"data.csv\":\"@prepare:data\"},\"name\":\"check_schema\",\"parallel\":true},{\"command\":\"python load.py\",\"depends_on\":[\"check_quality\",\"check_schema\"],\"name\":\"load\"}]}"
+  },
+  "linear_chain": {
+    "hash": "079dd0777a78e81f100b7f1b74ebeb374d00591049123bdf7db24d8ae66099de",
+    "json": "{\"name\":\"linear.chain\",\"tasks\":[{\"command\":\"python extract.py --output raw.csv\",\"name\":\"extract\",\"output_files\":{\"raw_data\":\"raw.csv\"}},{\"command\":\"python transform.py raw.csv cleaned.csv\",\"depends_on\":[\"extract\"],\"inputs\":{\"raw.csv\":\"@extract:raw_data\"},\"name\":\"transform\",\"output_files\":{\"cleaned\":\"cleaned.csv\"},\"output_vars\":{\"passed\":\"bool\",\"row_count\":\"int\"}}]}"
+  },
+  "minimal": {
+    "hash": "3b2eb0aeb0337917c92f5988e6607d38263cab24505af91f82b6ff4bb9fba55c",
+    "json": "{\"name\":\"minimal\",\"tasks\":[{\"command\":\"true\",\"name\":\"only\"}]}"
+  }
+}

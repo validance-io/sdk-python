@@ -23,6 +23,50 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ---
 
+## [0.2.0] — 2026-11-27
+
+**Breaking: canonical form changed, so every `definition_hash` changes.**
+No workflow needs editing, but every registered definition must be
+re-registered to pick up its new hash.
+
+### Contract surface
+
+Exports, fields, methods and defaults are unchanged. What changed is the
+canonical JSON that `to_json()` produces and `definition_hash` is computed
+over.
+
+### Behavioural guarantees
+
+Task declaration order is no longer part of a workflow's identity. Previously
+`tasks` was serialized in the order tasks were added, so two callers declaring
+the same DAG in different orders produced different hashes for the same
+workflow. Tasks are now emitted in dependency order with names breaking ties
+inside a level, which is both deterministic and the order a reader wants, since
+a task always follows what it depends on.
+
+Two list-valued fields are now sorted for the same reason: `depends_on` is a
+set of prerequisites and `secret_refs` a set of names, so neither carries
+meaning in its order.
+
+A workflow whose graph has a cycle falls back to name order rather than
+failing, so serialization stays total. Such a workflow is still rejected by
+`validate()`.
+
+### Engine compatibility
+
+Requires an engine built against this SDK. The engine computes
+`definition_hash` by importing this package, so the two must move together: an
+engine on `0.1.x` and a caller on `0.2.0` would disagree about the identity of
+the same workflow.
+
+### Migration notes
+
+Re-register every workflow definition. The JSON you send does not change; the
+hash it is stored under does. Runs recorded against an old hash keep pointing
+at the definition revision that produced them.
+
+---
+
 ## [0.1.1] — 2026-11-27
 
 Documentation release. **No contract change, no behavioural change.** The package

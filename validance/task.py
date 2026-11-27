@@ -197,7 +197,10 @@ class Task:
     def to_dict(self) -> dict:
         """Serialize to a JSON-safe dict.
 
-        Omits fields that match their defaults to keep the output compact.
+        Omits fields that match their defaults to keep the output compact, and
+        sorts the list-valued fields whose order carries no meaning. Both rules
+        feed ``definition_hash``: changing either one changes the identity of
+        every definition already registered against an engine.
         """
         d: dict = {"name": self.name, "command": self.command}
         if self.docker_image is not None:
@@ -211,7 +214,8 @@ class Task:
         if self.output_vars:
             d["output_vars"] = dict(self.output_vars)
         if self.depends_on:
-            d["depends_on"] = list(self.depends_on)
+            # A set of prerequisites, so order is not part of the identity.
+            d["depends_on"] = sorted(self.depends_on)
         if self.environment:
             d["environment"] = dict(self.environment)
         if self.volumes:
@@ -233,5 +237,6 @@ class Task:
         if self.trigger_inputs:
             d["trigger_inputs"] = True
         if self.secret_refs:
-            d["secret_refs"] = list(self.secret_refs)
+            # A set of names, so order is not part of the identity.
+            d["secret_refs"] = sorted(self.secret_refs)
         return d
