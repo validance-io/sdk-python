@@ -61,9 +61,15 @@ the same workflow.
 
 ### Migration notes
 
-Re-register every workflow definition. The JSON you send does not change; the
-hash it is stored under does. Runs recorded against an old hash keep pointing
-at the definition revision that produced them.
+Re-register every workflow definition, then compare. The JSON you send does
+not change; the hash it is stored under may. Runs recorded against an old hash
+keep pointing at the definition revision that produced them.
+
+In practice most definitions are unaffected, because a workflow written in
+dependency order with sorted `depends_on` was already in canonical form. A
+definition only moves if it was declared out of dependency order. To find out
+before changing anything, rebuild each stored definition against this version
+and compare the hash to the one it is registered under.
 
 ---
 
