@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "validance-sdk"
 dynamic = ["version"]
-description = "Contract interface for Validance validated workflow orchestration"
+description = "Write Validance workflow definitions in Python and get canonical JSON for the engine. Zero dependencies."
 requires-python = ">=3.9"
 license = "Apache-2.0"
 authors = [{name = "Validance"}]
