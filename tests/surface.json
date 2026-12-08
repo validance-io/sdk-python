@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.2.0",
+  "contract_version": "0.3.0",
   "exports": [
     "Task",
     "Workflow",
@@ -102,6 +102,11 @@
         "default": [],
         "name": "secret_refs",
         "type": "List[str]"
+      },
+      {
+        "default": {},
+        "name": "implementation",
+        "type": "Dict[str, str]"
       }
     ],
     "frozen": true,

@@ -23,6 +23,53 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ---
 
+## [0.3.0] - 2026-12-08
+
+### Contract surface
+
+Added `Task.implementation`, a mapping of filename-inside-container to source,
+alongside `inputs`. It uses the same source forms as `inputs` and stages to the
+same task directory.
+
+The two fields differ in meaning, not in mechanism. `inputs` is the data a task
+is run on. `implementation` is part of what the task *is*: the script it
+executes, a rules file, a model. A definition commits to a command string, so a
+task whose script is named only inside that string records nothing about the
+script's content, and editing the script changes no declared identity. Naming it
+here makes its content part of the declaration.
+
+A name may not appear in both mappings. Both stage to one directory, so one name
+cannot mean two files, and a declaration that cannot be staged is rejected at
+construction rather than at an engine.
+
+`implementation` is declared **last** in the field list. `Task` is constructible
+positionally, so field order is part of the contract: placed next to `inputs`,
+where it reads better, it would have silently turned an existing call's fifth
+positional argument from `outputs` into this field. Two tests pin the placement
+and the reason.
+
+### Was the change additive or breaking?
+
+Additive. Minor bump. Nothing was removed or renamed, no default changed, every
+existing field keeps its position, and `to_dict()` omits the field when it is
+empty, so a definition registered before 0.3.0 serializes byte-identically and
+its content hash does not move.
+
+### Engine compatibility
+
+An engine that does not know the field ignores it, and the task then runs
+without the artifact staged, which fails visibly rather than silently. An
+engine that reads the field requires 0.3.0 or later.
+
+### Migration notes
+
+None required. Existing declarations are unaffected. A task whose command names
+a script that is staged as an ordinary input can move that entry from `inputs`
+to `implementation`; doing so changes the task's serialized form, and therefore
+its definition hash, which is a new registered version by design.
+
+---
+
 ## [0.2.0] — 2026-11-27
 
 **Breaking: canonical form changed, so every `definition_hash` changes.**

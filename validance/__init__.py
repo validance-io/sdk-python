@@ -12,7 +12,7 @@ Contract versioning (semver):
     Major  — breaking change, revalidation required.
 """
 
-__contract_version__ = "0.2.0"
+__contract_version__ = "0.3.0"
 
 from validance.task import Task, deep_freeze
 from validance.workflow import Workflow

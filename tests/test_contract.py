@@ -111,6 +111,26 @@ class TestPublicSurface:
             "removal, rename or changed default is breaking."
         )
 
+    def test_a_new_field_goes_last_so_positional_calls_keep_meaning(self):
+        """Task is constructible positionally, so field order is contract.
+
+        Inserting a field in the middle does not fail loudly: an existing
+        call's fifth positional argument silently stops meaning `outputs` and
+        starts meaning the new field. `implementation` was added in 0.3.0 and
+        belongs next to `inputs` by meaning, which is exactly the placement
+        that would have done this.
+        """
+        names = list(Task.__dataclass_fields__)
+        assert names[4] == "outputs", (
+            "the fifth positional argument changed meaning; a new field must "
+            "be appended, not inserted")
+        assert names[-1] == "implementation"
+
+    def test_a_positional_call_still_builds_what_it_did_before(self):
+        t = Task("n", "cmd", "img", {"a": "b"}, {"out": "f.txt"})
+        assert t.outputs == {"out": "f.txt"}
+        assert t.implementation == {}
+
     def test_task_is_frozen(self):
         t = Task(name="a", command="run")
         with pytest.raises(Exception):

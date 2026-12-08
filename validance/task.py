@@ -51,9 +51,31 @@ class Task:
                       engine's ``DEFAULT_DOCKER_IMAGE`` setting applies.
         inputs:       Mapping of *filename-inside-container* → source.
                       Sources can be:
-                        ``"@task_name:output"``  — output of a prior task
-                        ``"${parameter_name}"``  — runtime parameter
-                        ``"azure://…"``          — direct storage URI
+                        ``"@task_name:output"``  output of a prior task
+                        ``"${parameter_name}"``  runtime parameter
+                        ``"azure://..."``        direct storage URI
+                        ``"path/to/file"``       relative to the engine's
+                                                   working directory, so it
+                                                   resolves only where the
+                                                   engine shares a filesystem
+                                                   with the declaration
+        implementation:
+                      Mapping of *filename-inside-container* → source, with
+                      the same source forms as ``inputs``. Declares what the
+                      task **is** rather than what it is run on: the script
+                      it executes, a rules file, a model.
+
+                      The distinction is not cosmetic. Both stage identically
+                      and both are hashed, but only implementation artifacts
+                      contribute to the identity of the implementation that
+                      ran. Data is expected to differ between runs, so putting
+                      it in that identity would make every run a different
+                      implementation. Conversely, code reaching a task as an
+                      ordinary input leaves the implementation unidentified,
+                      which is the gap this field closes.
+
+                      A name may not appear in both dicts, since both stage to
+                      one directory.
         outputs:      **Deprecated.** Use ``output_files`` dict instead.
                       Mapping of *variable_name* → output filename.
                       If provided when ``output_files`` is empty, merged
@@ -102,6 +124,11 @@ class Task:
     persistent: bool = False
     trigger_inputs: bool = False
     secret_refs: List[str] = field(default_factory=list)
+    # Added in contract 0.3.0, and placed last on purpose. Every field above
+    # it keeps its position, so an existing positional call keeps its meaning.
+    # Inserted next to `inputs`, where it reads better, it would have silently
+    # turned a fifth positional argument from `outputs` into this.
+    implementation: Dict[str, str] = field(default_factory=dict)
 
     _ALLOWED_VAR_TYPES = frozenset({"str", "int", "float", "bool", "json"})
     _VALID_GATES = frozenset({"auto-approve", "human-confirm", "always-deny"})
@@ -125,6 +152,29 @@ class Task:
                 f"Task '{self.name}': gate '{self.gate}' is not valid. "
                 f"Allowed: {sorted(self._VALID_GATES)}"
             )
+
+        # --- Validate implementation artifacts ---
+        # Implementation artifacts and data inputs stage into the same task
+        # directory, so one name cannot mean two files. Caught here because a
+        # declaration that cannot be staged should never reach an engine.
+        clash = sorted(set(self.implementation) & set(self.inputs))
+        if clash:
+            raise ValueError(
+                f"Task '{self.name}': {clash} declared as both an "
+                f"implementation artifact and a data input. Both stage to the "
+                f"same task directory, so each name must appear once."
+            )
+        for art_name, source in self.implementation.items():
+            if not isinstance(art_name, str) or not art_name:
+                raise ValueError(
+                    f"Task '{self.name}': each implementation artifact needs a "
+                    f"non-empty name"
+                )
+            if not isinstance(source, str) or not source:
+                raise ValueError(
+                    f"Task '{self.name}': implementation artifact "
+                    f"'{art_name}' needs a non-empty source"
+                )
 
         # --- Validate secret_refs ---
         for ref in self.secret_refs:
@@ -207,6 +257,8 @@ class Task:
             d["docker_image"] = self.docker_image
         if self.inputs:
             d["inputs"] = dict(self.inputs)
+        if self.implementation:
+            d["implementation"] = dict(self.implementation)
         if self.outputs:  # deprecated, include if non-empty
             d["outputs"] = dict(self.outputs)
         if self.output_files:
