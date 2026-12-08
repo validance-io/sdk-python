@@ -57,9 +57,15 @@ its content hash does not move.
 
 ### Engine compatibility
 
-An engine that does not know the field ignores it, and the task then runs
-without the artifact staged, which fails visibly rather than silently. An
-engine that reads the field requires 0.3.0 or later.
+An engine that reads the field requires 0.3.0 or later.
+
+An older engine ignores the field and does not stage the artifact. Whether
+that is visible depends on where the code would otherwise come from. A command
+that can only find the file in its working directory fails with an error. A
+command whose code is also present in the image, or reachable through a path
+the engine mounts, runs anyway, using bytes the declaration does not name. So
+do not rely on an older engine refusing a declaration it does not understand:
+pin the engine alongside the SDK.
 
 ### Migration notes
 
